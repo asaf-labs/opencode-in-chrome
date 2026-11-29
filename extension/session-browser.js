@@ -447,7 +447,18 @@ export class SessionBrowser {
       await this.save(command.sessionID);
       return { tabID, url: url.href, loading: true };
     }
-    if (!['read_page', 'click', 'type', 'select', 'check', 'scroll'].includes(command.tool))
+    if (
+      ![
+        'read_page',
+        'click',
+        'type',
+        'select',
+        'check',
+        'scroll',
+        'upload_files',
+        'paste',
+      ].includes(command.tool)
+    )
       throw new Error('Unsupported tool');
     return this.#pageAction(command, tab);
   }

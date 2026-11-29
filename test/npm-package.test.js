@@ -39,6 +39,7 @@ test('actual npm package includes the CLI, runtime, extension, skill, and publis
     'bridge/inspection-tools.js',
     'bridge/keyboard-tools.js',
     'bridge/private-store.js',
+    'bridge/file-inputs.js',
     'bridge/profile-launchers.js',
     'bridge/profile-connector.js',
     'scripts/map-profile.js',

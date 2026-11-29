@@ -24,6 +24,55 @@ const personal = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'Personal' 
 const token = 'c'.repeat(64);
 const origin = `chrome-extension://${'d'.repeat(32)}`;
 
+test('shared file tools send selected bytes only to the requested profile, never local directory paths', async (t) => {
+  const f = await fixture(t, { shared: true });
+  const receiver = await f.connect(work, { automatic: false });
+  await f.connect(personal);
+  const root = await mkdtemp(path.join(tmpdir(), 'chrome-transfer-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filename = path.join(root, 'frame.png');
+  const bytes = Buffer.alloc(256 * 1024, 123);
+  await writeFile(filename, bytes);
+  const calls = [];
+  receiver.socket.on('message', (data) => {
+    const command = JSON.parse(data);
+    if (command.type !== 'command') return;
+    calls.push(command);
+    receiver.socket.send(
+      JSON.stringify({ type: 'result', id: command.id, result: { dispatched: true } }),
+    );
+  });
+  const client = new SharedBrowserHub(f.config);
+  await client.call('ses_files', 'upload_files', {
+    profileID: work.id,
+    ref: `p${work.id}:f0:e1`,
+    paths: [filename],
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args.paths, undefined);
+  assert.equal(calls[0].args.ref, 'f0:e1');
+  assert.equal(calls[0].args.files[0].name, 'frame.png');
+  assert.deepEqual(Buffer.from(calls[0].args.files[0].data, 'base64'), bytes);
+  await assert.rejects(
+    client.call('ses_files', 'paste', {
+      profileID: work.id,
+      ref: `p${work.id}:e1`,
+      text: 'hello',
+      paths: [filename],
+    }),
+    /exactly one/,
+  );
+  await assert.rejects(
+    client.call('ses_files', 'upload_files', {
+      profileID: personal.id,
+      ref: `p${work.id}:e1`,
+      paths: [filename],
+    }),
+    /differs/,
+  );
+  assert.equal(calls.length, 1);
+});
+
 async function fixture(t, { hub = new ProfileHub(), shared = false } = {}) {
   const bridge = shared
     ? createSharedBridge({ token, port: 0 }, { hub })
@@ -260,7 +309,7 @@ test('profile selection and scoped refs also traverse the authenticated shared H
   await server.connect(serverTransport);
   await sdk.connect(clientTransport);
   t.after(() => sdk.close());
-  assert.equal((await sdk.listTools()).tools.length, 30);
+  assert.equal((await sdk.listTools()).tools.length, 32);
   const call = async (name, args) => {
     const result = await sdk.callTool({
       name,
