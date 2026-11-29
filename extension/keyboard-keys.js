@@ -58,7 +58,7 @@ export function keyboardKey(value) {
       ].includes(base);
     if (!editing && !navigation)
       throw new Error(
-        'Clipboard and browser-level shortcuts are not supported. Use insert_text for literal text.',
+        'Clipboard and browser-level shortcuts are not supported. Use paste with explicit text or file paths, upload_files for file inputs, or insert_text for literal text.',
       );
   }
   let key, code, windowsVirtualKeyCode, text;

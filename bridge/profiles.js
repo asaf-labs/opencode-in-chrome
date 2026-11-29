@@ -2,6 +2,7 @@ import { BrowserHub } from './hub.js';
 import { validateProfile, readProfileState, writeProfileState } from './profile-store.js';
 import { ProfileConnector } from './profile-connector.js';
 import { resolveSessionTitle } from './session-title.js';
+import { readInputFiles } from './file-inputs.js';
 
 function scopedResult(result, profileID) {
   if (!result || typeof result !== 'object') return result;
@@ -276,6 +277,8 @@ export class ProfileHub {
         );
       const input = { ...args };
       delete input.profileID;
+      if (tool === 'paste' && (typeof input.text === 'string') === Array.isArray(input.paths))
+        throw new Error('Paste requires exactly one of text or paths.');
       if (['open_tab', 'list_tabs'].includes(tool)) {
         const title = await this.sessionTitle(sessionID);
         if (title) input.sessionTitle = title;
@@ -291,6 +294,11 @@ export class ProfileHub {
           input[field] = match[2];
         } else if (id !== 'legacy')
           throw new Error('Use the complete profile-scoped ref returned by read_page.');
+      }
+      if (['upload_files', 'paste'].includes(tool) && input.paths) {
+        if (signal?.aborted) throw new Error('Browser action cancelled');
+        input.files = await readInputFiles(input.paths);
+        delete input.paths;
       }
       return scopedResult(await profile.hub.call(sessionID, tool, input, signal), id);
     } finally {

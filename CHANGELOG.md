@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `upload_files` and explicit text/image `paste` (32 tools total), including hidden file-input refs, bounded local file transport and real-Chrome regressions. Avoid false click refusals when the original point still hits the same target after a layout shift.
+
 - Label tab groups with the conversation title and working/idle icons, without the OpenCode prefix. Preserve saved titles and group collapse state; fall back to a short session ID when title lookup is unavailable.
 
 - Add explicit `connect_profile` (30 tools total) with local-only Chrome launch approval, bounded authenticated reconnection, shared attempts and no account switching, automatic enable, healthy-bridge restart or browser-action replay. Persist last confirmed enabled state; unknown/disabled profiles fail closed. Add `npm run profile:map` for one-time mapping setup without reading Chrome account data.

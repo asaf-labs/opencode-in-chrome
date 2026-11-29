@@ -573,7 +573,7 @@ test('prepared click targets expire after movement, a new snapshot, or disable a
   const validate = () => window.__opencodeChrome.validateClick({ ...args, ...clickTarget });
   const button = document.getElementById('button');
   const originalRect = button.getBoundingClientRect;
-  button.getBoundingClientRect = () => ({ left: 50, top: 10, right: 150, bottom: 30 });
+  button.getBoundingClientRect = () => ({ left: 500, top: 10, right: 600, bottom: 30 });
   assert.throws(validate, /moved/);
   button.getBoundingClientRect = originalRect;
   window.__opencodeChrome.setEnabled(false);

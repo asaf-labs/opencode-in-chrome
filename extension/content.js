@@ -496,9 +496,21 @@
       disabled(element)
     )
       throw new Error('Click target changed or became disabled. Call read_page again.');
-    const point = clickPoint(element);
-    if (point.x !== args.x || point.y !== args.y)
+    // Layout can shift without making the prepared point unsafe. Validate the
+    // actual dispatch point, not equality with a newly computed center.
+    if (
+      !Array.from(element.getClientRects()).some(
+        (rect) =>
+          args.x >= Math.max(0, rect.left) &&
+          args.x < Math.min(innerWidth, rect.right) &&
+          args.y >= Math.max(0, rect.top) &&
+          args.y < Math.min(innerHeight, rect.bottom),
+      )
+    )
       throw new Error('Click target moved. Call read_page again.');
+    const hit = document.elementFromPoint(args.x, args.y);
+    if (!hit || (hit !== element && !element.contains(hit)))
+      throw new Error('Click target moved or is covered. Call read_page again.');
     if (args.framePath) {
       const context = frameContext();
       if (
@@ -594,7 +606,7 @@
       const elements = [];
       const candidates = [...document.querySelectorAll(interactiveSelector)].filter(
         (el) =>
-          visible(el) &&
+          (visible(el) || el.matches('input[type="file"]')) &&
           (!el.matches('label') ||
             el.control?.matches('input[type="checkbox"],input[type="radio"]')),
       );
@@ -614,6 +626,11 @@
           disabled: disabled(el),
         };
         entry.selector = selectorFor(el);
+        if (el.matches('input[type="file"]')) {
+          entry.accept = el.accept;
+          entry.multiple = el.multiple;
+          entry.hidden = !visible(el);
+        }
         if (el.matches('input,textarea,select') && el.type !== 'password')
           entry.value = el.value?.slice(0, 2000);
         if (el.matches('select'))
@@ -657,6 +674,103 @@
       throw new Error('Page changed. Call read_page again.');
     const el = refs.get(args.ref);
     const revision = snapshotRevision;
+    if (tool === 'upload_files' || tool === 'paste') {
+      if (!el?.isConnected || disabled(el))
+        throw new Error('Upload/paste target expired or disabled. Call read_page again.');
+      if (args.commandID && cancelledActions.has(args.commandID))
+        throw new Error('Browser action cancelled before execution.');
+      if (tool === 'upload_files' && !el.matches('input[type="file"]'))
+        throw new Error('Use a file-input ref from read_page for upload_files.');
+      if (tool === 'paste' && !visible(el)) throw new Error('Paste target must be visible.');
+      if (tool === 'paste' && (el.readOnly || el.closest('[aria-readonly="true"]')))
+        throw new Error('Paste target is read-only.');
+      const files = args.files || [];
+      if (!Array.isArray(files) || files.length > 10) throw new Error('Invalid file payload.');
+      if (tool === 'upload_files' && (!files.length || (files.length > 1 && !el.multiple)))
+        throw new Error('This file input does not accept the selected number of files.');
+      if (tool === 'paste' && (typeof args.text === 'string') === files.length > 0)
+        throw new Error('Paste requires exactly one of text or files.');
+      const transfer = new DataTransfer();
+      let total = 0;
+      for (const file of files) {
+        if (
+          typeof file.name !== 'string' ||
+          typeof file.type !== 'string' ||
+          typeof file.data !== 'string'
+        )
+          throw new Error('Invalid file payload.');
+        const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+        total += bytes.length;
+        if (total > 10 * 1024 * 1024) throw new Error('Selected files exceed 10 MiB.');
+        if (tool === 'upload_files' && el.accept) {
+          const accepted = el.accept
+            .split(',')
+            .map((value) => value.trim().toLowerCase())
+            .filter(Boolean);
+          if (
+            accepted.length &&
+            !accepted.some((value) =>
+              value.startsWith('.')
+                ? file.name.toLowerCase().endsWith(value)
+                : value.endsWith('/*')
+                  ? file.type.toLowerCase().startsWith(value.slice(0, -1))
+                  : value === file.type.toLowerCase(),
+            )
+          )
+            throw new Error('A selected file does not match this input’s accepted file types.');
+        }
+        transfer.items.add(new File([bytes], file.name, { type: file.type }));
+      }
+      if (tool === 'upload_files') {
+        el.files = transfer.files;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        if (typeof args.text === 'string') transfer.setData('text/plain', args.text);
+        el.focus();
+        const unhandled = el.dispatchEvent(
+          new ClipboardEvent('paste', {
+            clipboardData: transfer,
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+        // Synthetic paste has no browser default insertion. Supply it for ordinary
+        // text editors only when the site's handler did not consume the event.
+        if (
+          unhandled &&
+          typeof args.text === 'string' &&
+          editable(el) &&
+          el.isConnected &&
+          enabled
+        ) {
+          if (el.matches('input,textarea')) {
+            const start = el.selectionStart ?? el.value.length;
+            const end = el.selectionEnd ?? start;
+            const value = el.value.slice(0, start) + args.text + el.value.slice(end);
+            const prototype = el.matches('textarea')
+              ? HTMLTextAreaElement.prototype
+              : HTMLInputElement.prototype;
+            Object.getOwnPropertyDescriptor(prototype, 'value').set.call(el, value);
+            if (el.selectionStart !== null)
+              el.setSelectionRange(start + args.text.length, start + args.text.length);
+            el.dispatchEvent(
+              new InputEvent('input', {
+                bubbles: true,
+                inputType: 'insertFromPaste',
+                data: args.text,
+              }),
+            );
+          } else if (focusedElement() === el) document.execCommand('insertText', false, args.text);
+        }
+      }
+      return {
+        dispatched: true,
+        files: files.map((file) => ({ name: file.name, type: file.type })),
+        verify: 'Inspect the page to confirm acceptance; no automatic retry.',
+      };
+    }
     if (!el || !el.isConnected || !visible(el))
       throw new Error('Element ref expired. Call read_page again.');
     if (disabled(el)) throw new Error('Element is disabled');

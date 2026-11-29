@@ -90,6 +90,21 @@ function defineBrowserTools() {
     ],
     ['navigate', 'Navigate a session-owned tab to an HTTP or HTTPS URL.', { tabID, url }],
     ['screenshot', 'Capture a session-owned tab’s viewport. This activates the tab.', { tabID }],
+    [
+      'upload_files',
+      'Upload explicitly selected local files to a file-input ref from read_page in an owned tab. Hidden file inputs are included in snapshots. Paths are absolute on the MCP machine, not the phone. Use only files the user requested to send to this website. Maximum 10 files and 10 MiB total. Sets the input and dispatches input/change; verify the site accepted them before submitting. Never retries automatically.',
+      { tabID, ref, paths: z.array(z.string().min(1).max(2048)).min(1).max(10) },
+    ],
+    [
+      'paste',
+      'Dispatch a paste event with explicit text or selected local files to a visible target ref in an owned tab. Supply exactly one of text or paths. Does not read or change the system clipboard. Useful for image-paste editors; synthetic paste events may be rejected by some sites, so inspect the result. Paths are absolute on the MCP machine; use only files the user requested to send. Maximum 10 files and 10 MiB total. No automatic replay.',
+      {
+        tabID,
+        ref,
+        text: z.string().min(1).max(10000).optional(),
+        paths: z.array(z.string().min(1).max(2048)).min(1).max(10).optional(),
+      },
+    ],
     ...keyboardToolDefinitions(tabID),
     ...recordingToolDefinitions,
     ...inspectionToolDefinitions,
