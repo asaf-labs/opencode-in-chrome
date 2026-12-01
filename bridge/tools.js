@@ -91,6 +91,18 @@ function defineBrowserTools() {
     ['navigate', 'Navigate a session-owned tab to an HTTP or HTTPS URL.', { tabID, url }],
     ['screenshot', 'Capture a session-owned tab’s viewport. This activates the tab.', { tabID }],
     [
+      'set_viewport',
+      'Emulate a mobile device viewport on a session-owned HTTP/HTTPS tab, or reset to desktop. Mobile defaults: 390×844 CSS pixels, pixel density 3 and touch enabled. Set width/height for portrait or landscape. Desktop clears viewport/touch overrides. Does not change the user agent or provide real iOS/Safari. Take a fresh read_page afterward because layout/refs changed. Emulation persists during navigation while the debugger is attached; Chrome Cancel, disable/disconnect or extension updates reset it. Chrome may show its debugging banner.',
+      {
+        tabID,
+        mode: z.enum(['mobile', 'desktop']),
+        width: z.number().int().min(240).max(2560).optional(),
+        height: z.number().int().min(240).max(2560).optional(),
+        deviceScaleFactor: z.number().min(1).max(4).optional(),
+        touch: z.boolean().optional(),
+      },
+    ],
+    [
       'upload_files',
       'Upload explicitly selected local files to a file-input ref from read_page in an owned tab. Hidden file inputs are included in snapshots. Paths are absolute on the MCP machine, not the phone. Use only files the user requested to send to this website. Maximum 10 files and 10 MiB total. Sets the input and dispatches input/change; verify the site accepted them before submitting. Never retries automatically.',
       { tabID, ref, paths: z.array(z.string().min(1).max(2048)).min(1).max(10) },

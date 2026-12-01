@@ -24,6 +24,7 @@ export const extensionFiles = [
   'update-revision.js',
   'updates.js',
   'video-encoder.js',
+  'viewport.js',
   'webm.js',
 ];
 
