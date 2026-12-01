@@ -6,7 +6,7 @@ A **profile ID** is the extension's opaque UUID from `list_profiles`, not Chrome
 
 ## One-time launch approval
 
-1. Update the bridge and reconnect the MCP adapter, or let the existing safe-update mechanism activate the installed update. The catalog has **32 tools**. No new extension permission is required.
+1. Update the bridge and reconnect the MCP adapter, or let the existing safe-update mechanism activate the installed update. The catalog has **33 tools**. No new extension permission is required.
 2. Open the intended regular Chrome profile manually, pair its extension with this bridge, and enable browser access. Use `list_profiles` to obtain its ID. The updated bridge must observe it enabled at least once. `lastKnownEnabled: null` means an older record has no confirmed state; it is not permission to launch.
 3. In that profile, open `chrome://version`. Copy **Executable Path** and **Profile Path**. Use the exact paths; never infer an account from a display name or enumerate other profiles' account data.
 4. From the permanent bridge installation, run:

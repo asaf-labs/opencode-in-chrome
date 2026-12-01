@@ -4,6 +4,7 @@ import { Inspections } from './inspections.js';
 import { parseFrameRef, scopeSnapshot, combineSnapshots } from './frame-refs.js';
 import { pageResult, runPageTool } from './page-call.js';
 import { TrustedKeyboard } from './keyboard.js';
+import { Viewports } from './viewport.js';
 
 export class SessionBrowser {
   bindings = {};
@@ -45,6 +46,7 @@ export class SessionBrowser {
     this.publish = publish;
     this.debuggers = new DebuggerSessions(chrome, this);
     this.keyboard = new TrustedKeyboard(chrome, this);
+    this.viewports = new Viewports(chrome, this);
     this.inspections = new Inspections(chrome, this);
     this.recordings = new Recordings(chrome, this);
   }
@@ -422,6 +424,7 @@ export class SessionBrowser {
     command.executingTabID = tabID;
     const tab = await this.chrome.tabs.get(tabID);
     this.assert(command);
+    if (command.tool === 'set_viewport') return this.viewports.set(command, tab);
     if (['press_key', 'insert_text'].includes(command.tool)) return this.keyboard.run(command, tab);
     if (command.tool === 'close_tab') {
       await this.chrome.tabs.remove(tabID);

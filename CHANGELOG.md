@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `set_viewport` for tab-scoped mobile dimensions, device pixel ratio, orientation and touch emulation, plus desktop reset (33 tools total).
+
 - Add `upload_files` and explicit text/image `paste` (32 tools total), including hidden file-input refs, bounded local file transport and real-Chrome regressions. Avoid false click refusals when the original point still hits the same target after a layout shift.
 
 - Label tab groups with the conversation title and working/idle icons, without the OpenCode prefix. Preserve saved titles and group collapse state; fall back to a short session ID when title lookup is unavailable.

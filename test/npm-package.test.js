@@ -50,6 +50,7 @@ test('actual npm package includes the CLI, runtime, extension, skill, and publis
     'extension/update-revision.js',
     'extension/updates.js',
     'extension/keyboard.js',
+    'extension/viewport.js',
     'extension/keyboard-keys.js',
     'extension/page-call.js',
     'bridge/inspection-artifacts.js',
