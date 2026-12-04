@@ -674,10 +674,11 @@ export class SessionBrowser {
       const point = await this.#inputPoint(command, tabID, target);
       try {
         lease = await this.debuggers.acquire(command, tabID);
-      } catch {
+      } catch (error) {
         this.assert(command);
         throw new Error(
-          'Could not attach browser input. Close DevTools on this tab and check the extension debugger permission. No click was dispatched.',
+          `Could not attach browser input: ${error?.message || String(error)}. No click was dispatched.`,
+          { cause: error },
         );
       }
       this.#assertClick(command, tabID, target);

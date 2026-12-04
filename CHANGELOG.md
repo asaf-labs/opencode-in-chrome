@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve the actual debugger-attachment error in click failures instead of always telling agents to close DevTools. Retain the explicit no-click-dispatched result.
+
 - Add `set_viewport` for tab-scoped mobile dimensions, device pixel ratio, orientation and touch emulation, plus desktop reset (33 tools total).
 
 - Add `upload_files` and explicit text/image `paste` (32 tools total), including hidden file-input refs, bounded local file transport and real-Chrome regressions. Avoid false click refusals when the original point still hits the same target after a layout shift.

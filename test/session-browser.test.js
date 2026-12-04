@@ -264,12 +264,41 @@ test('debugger attachment failures do not detach another debugger or fall back t
   const tab = await browser.run(command('open_tab', { url: 'https://example.com' }));
   await browser.run(command('read_page'));
   chrome.debuggerTabs.add(tab.tabID);
-  await assert.rejects(browser.run(command('click', { ref: 'e1' })), /No click was dispatched/);
+  await assert.rejects(
+    browser.run(command('click', { ref: 'e1' })),
+    /Could not attach browser input: Already attached\. No click was dispatched/,
+  );
   assert.deepEqual(
     chrome.debuggerCalls.map((call) => call.action),
     ['attach'],
   );
   assert.equal(chrome.debuggerTabs.has(tab.tabID), true);
+});
+
+test('click attachment errors preserve the underlying cause without guessing DevTools is open', async () => {
+  const { browser, chrome, command } = fixture();
+  await browser.run(command('open_tab', { url: 'https://example.com' }));
+  await browser.run(command('read_page'));
+  for (const reason of [
+    'Debugger attachment is closing or belongs to another session generation.',
+    'Cannot access this target',
+    'Debugger permission denied',
+  ]) {
+    const cause = new Error(reason);
+    browser.debuggers.acquire = async () => {
+      throw cause;
+    };
+    await assert.rejects(browser.run(command('click', { ref: 'e1' })), (error) => {
+      assert.equal(
+        error.message,
+        `Could not attach browser input: ${reason}. No click was dispatched.`,
+      );
+      assert.equal(error.cause, cause);
+      assert.equal(error.message.includes('Close DevTools'), false);
+      return true;
+    });
+  }
+  assert.equal(chrome.debuggerCalls.length, 0);
 });
 
 test('hover-induced target changes are revalidated before pressing and always detach', async () => {
