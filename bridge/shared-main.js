@@ -3,6 +3,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { RefreshingAdapter } from './refreshing-adapter.js';
+import { PooledMcpTransport } from './pooled-mcp-transport.js';
 
 try {
   const { version } = JSON.parse(
@@ -29,7 +30,9 @@ try {
       return { isError: true, content: [{ type: 'text', text: error.message }] };
     }
   });
-  await mcp.connect(new StdioServerTransport());
+  await mcp.connect(
+    new PooledMcpTransport(new StdioServerTransport(), { name: 'opencode-in-chrome', version }),
+  );
   const shutdown = () =>
     void adapter
       .close()

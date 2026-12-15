@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { install, parseInstallOptions } from '../scripts/installation.js';
 import { ensureConfig, readConfig } from '../bridge/config.js';
 import { pairingHTML } from '../scripts/pairing.js';
+import { parse } from 'jsonc-parser';
+import { configureSharedPooling } from '../scripts/shared-registration.js';
 
 async function fixture(t) {
   const directory = await mkdtemp(path.join(tmpdir(), 'opencode-chrome-install-'));
@@ -38,6 +40,19 @@ test('global registration uses the shared adapter and does not write a project-l
   const f = await fixture(t);
   const calls = [];
   const starts = [];
+  const configPath = path.join(f.root, 'opencode.jsonc');
+  const info = {
+    mcp: {
+      servers: {
+        chrome: {
+          type: 'local',
+          command: [process.execPath, path.join(f.root, 'bridge/shared-main.js')],
+        },
+        other: { type: 'local', command: ['other-mcp'] },
+      },
+    },
+  };
+  await writeFile(configPath, '// Keep this comment\n' + JSON.stringify(info, null, 2));
   const result = await install({
     ...f,
     global: true,
@@ -46,6 +61,8 @@ test('global registration uses the shared adapter and does not write a project-l
     startShared: async (config, options) => starts.push({ config, options }),
     run: (...args) => {
       calls.push(args);
+      if (args[1].includes('/api/config'))
+        return { stdout: JSON.stringify([{ type: 'document', path: configPath, info }]) };
       return { stdout: '✓ chrome connected\n' };
     },
   });
@@ -66,6 +83,46 @@ test('global registration uses the shared adapter and does not write a project-l
     path.join(f.root, 'bridge/shared-main.js'),
   ]);
   await assert.rejects(readFile(path.join(f.project, f.skill)), { code: 'ENOENT' });
+  const saved = await readFile(configPath, 'utf8');
+  assert.ok(saved.startsWith('// Keep this comment\n'));
+  assert.deepEqual(parse(saved).mcp.servers.chrome, {
+    ...info.mcp.servers.chrome,
+    cwd: path.resolve(f.root),
+    pool: true,
+    protocol: '2026-07-28',
+  });
+  assert.deepEqual(parse(saved).mcp.servers.other, info.mcp.servers.other);
+});
+
+test('pooling registration refuses stale discovery rather than overwriting another command', async (t) => {
+  const f = await fixture(t);
+  const configPath = path.join(f.root, 'opencode.jsonc');
+  const original = '{"mcp":{"servers":{"chrome":{"command":["user-mcp"]}}}}';
+  await writeFile(configPath, original);
+  await assert.rejects(
+    configureSharedPooling({
+      ...f,
+      run: () => ({
+        stdout: JSON.stringify([
+          {
+            type: 'document',
+            path: configPath,
+            info: {
+              mcp: {
+                servers: {
+                  chrome: {
+                    command: [process.execPath, path.join(f.root, 'bridge/shared-main.js')],
+                  },
+                },
+              },
+            },
+          },
+        ]),
+      }),
+    }),
+    /changed during registration/,
+  );
+  assert.equal(await readFile(configPath, 'utf8'), original);
 });
 
 test('installer registers with shell-free argument boundaries, copies a skill, and preserves pairing on repeat runs', async (t) => {
