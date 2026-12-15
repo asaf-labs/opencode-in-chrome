@@ -15,6 +15,7 @@ import { createSharedBridge } from '../bridge/shared-server.js';
 import { runtimeRevision, runtimeRoot } from '../bridge/runtime-revision.js';
 import { ensureSharedDaemon, sharedStatus } from '../bridge/shared-process.js';
 import { ensureConfig } from '../bridge/config.js';
+import { wire } from './mcp-wire.js';
 
 const token = 'a'.repeat(64),
   origin = `chrome-extension://${'b'.repeat(32)}`;
@@ -353,5 +354,33 @@ test(
     assert.equal((await client.listTools()).tools.length, 34);
     assert.equal(notifications, 1);
     assert.equal(await readFile(configURL, 'utf8'), before);
+    const modern = await wire(
+      t,
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [
+          path.join(root, 'bridge/shared-main.js'),
+          '--config',
+          path.join(root, '.local/config.json'),
+        ],
+        stderr: 'pipe',
+      }),
+    );
+    assert.equal((await modern.call('tools/list')).result.tools.length, 34);
+    const acknowledged = once(modern.events, 'notifications/subscriptions/acknowledged');
+    modern.request('subscriptions/listen', { notifications: { toolsListChanged: true } });
+    await acknowledged;
+    await writeFile(
+      tools,
+      (await readFile(tools, 'utf8')).replace(
+        'const definitions = [',
+        "const definitions = [ ['pooled_update_probe', 'Disposable pooled upgrade fixture', {}],",
+      ),
+    );
+    const changed = once(modern.events, 'notifications/tools/list_changed');
+    assert.equal((await modern.call('tools/list')).result.tools.length, 35);
+    await changed;
+    assert.equal(await readFile(configURL, 'utf8'), before);
+    await modern.transport.close();
   },
 );

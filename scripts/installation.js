@@ -8,6 +8,7 @@ import { setTimeout } from 'node:timers/promises';
 import { ensureConfig } from '../bridge/config.js';
 import { ensureSharedDaemon } from '../bridge/shared-process.js';
 import { portAvailable, inspectBridge } from './diagnostics.js';
+import { configureSharedPooling } from './shared-registration.js';
 
 export const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const skillPath = '.opencode/skills/install-opencode-in-chrome/SKILL.md';
@@ -36,14 +37,14 @@ export function parseInstallOptions(args) {
   return options;
 }
 
-export function runCommand(executable, args, cwd, { capture = false } = {}) {
+export function runCommand(executable, args, cwd, { capture = false, quiet = false } = {}) {
   const result = spawnSync(executable, args, {
     cwd,
     stdio: capture ? 'pipe' : 'inherit',
     encoding: 'utf8',
     shell: false,
   });
-  if (capture) {
+  if (capture && !quiet) {
     if (result.stdout) process.stdout.write(result.stdout);
     if (result.stderr) process.stderr.write(result.stderr);
   }
@@ -84,7 +85,7 @@ export async function install({
       'An installation skill already exists in the target project with different contents. Preserve or update it manually before installing.',
     );
 
-  // Use OpenCode's CLI, not a JSON rewrite, to preserve JSONC and unrelated settings.
+  // Register through OpenCode; patch only pooling fields missing from the CLI.
   run('opencode', ['--version'], project);
   const require = createRequire(path.join(root, 'package.json'));
   let dependenciesInstalled = true;
@@ -130,6 +131,7 @@ export async function install({
     ],
     project,
   );
+  if (global) await configureSharedPooling({ root, project, run });
   if (destination) {
     await mkdir(path.dirname(destination), { recursive: true });
     if (existing === null) await writeFile(destination, skill, { flag: 'wx' });

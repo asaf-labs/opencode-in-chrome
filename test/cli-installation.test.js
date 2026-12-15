@@ -330,8 +330,22 @@ test('a full global install runs its shared daemon outside the package cache', a
   await once(reservation, 'listening');
   const port = reservation.address().port;
   await new Promise((resolve) => reservation.close(resolve));
+  const configPath = path.join(directory, 'opencode.jsonc');
+  const info = {
+    mcp: {
+      servers: {
+        chrome: {
+          type: 'local',
+          command: [process.execPath, path.join(root, 'bridge/shared-main.js')],
+        },
+      },
+    },
+  };
+  await writeFile(configPath, JSON.stringify(info));
   const run = (command, args, cwd, options) => {
     if (command === 'opencode') {
+      if (args.includes('/api/config'))
+        return { stdout: JSON.stringify([{ type: 'document', path: configPath, info }]) };
       if (args.includes('add')) {
         assert.ok(args.includes('--global'));
         assert.equal(args.at(-1), path.join(root, 'bridge/shared-main.js'));

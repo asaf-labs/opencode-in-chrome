@@ -16,6 +16,7 @@
     "scripts/cli.js",
     "scripts/cli-installation.js",
     "scripts/installation.js",
+    "scripts/shared-registration.js",
     "scripts/install.js",
     "scripts/pair.js",
     "scripts/pairing.js",
@@ -59,6 +60,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.26.0",
+    "jsonc-parser": "^3.3.1",
     "ws": "^8.18.3",
     "zod": "^4.6.5"
   },
