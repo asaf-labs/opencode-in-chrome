@@ -52,7 +52,7 @@ test('global registration uses the shared adapter and does not write a project-l
       },
     },
   };
-  await writeFile(configPath, '// Keep this comment\n' + JSON.stringify(info, null, 2));
+  await writeFile(configPath, '\uFEFF// Keep this comment\n' + JSON.stringify(info, null, 2));
   const result = await install({
     ...f,
     global: true,
@@ -84,14 +84,14 @@ test('global registration uses the shared adapter and does not write a project-l
   ]);
   await assert.rejects(readFile(path.join(f.project, f.skill)), { code: 'ENOENT' });
   const saved = await readFile(configPath, 'utf8');
-  assert.ok(saved.startsWith('// Keep this comment\n'));
-  assert.deepEqual(parse(saved).mcp.servers.chrome, {
+  assert.ok(saved.startsWith('\uFEFF// Keep this comment\n'));
+  assert.deepEqual(parse(saved.slice(1)).mcp.servers.chrome, {
     ...info.mcp.servers.chrome,
     cwd: path.resolve(f.root),
     pool: true,
     protocol: '2026-07-28',
   });
-  assert.deepEqual(parse(saved).mcp.servers.other, info.mcp.servers.other);
+  assert.deepEqual(parse(saved.slice(1)).mcp.servers.other, info.mcp.servers.other);
 });
 
 test('pooling registration refuses stale discovery rather than overwriting another command', async (t) => {

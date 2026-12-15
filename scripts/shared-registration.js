@@ -19,14 +19,16 @@ export async function configureSharedPooling({ root, project, run }) {
   if (!entry)
     throw new Error('Cannot locate the registered global Chrome MCP configuration for pooling.');
   const original = await readFile(entry.path, 'utf8');
+  const bom = original.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const document = original.slice(bom.length);
   const errors = [];
-  const config = parse(original, errors, { allowTrailingComma: true });
+  const config = parse(document, errors, { allowTrailingComma: true });
   if (
     errors.length ||
     JSON.stringify(config?.mcp?.servers?.chrome?.command) !== JSON.stringify(command)
   )
     throw new Error('Chrome MCP configuration changed during registration; retry the installer.');
-  let updated = original;
+  let updated = document;
   for (const [key, value] of Object.entries({
     cwd: path.resolve(root),
     pool: true,
@@ -44,5 +46,5 @@ export async function configureSharedPooling({ root, project, run }) {
     );
   if ((await readFile(entry.path, 'utf8')) !== original)
     throw new Error('OpenCode configuration changed during registration; retry the installer.');
-  await writeFile(entry.path, updated);
+  await writeFile(entry.path, bom + updated);
 }
